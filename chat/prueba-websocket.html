@@ -1,66 +1,553 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <title>Prueba del chat</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UDIT Chat</title>
+<style>
+  /* ---------- Colores: claro y oscuro (sigue el tema del sistema) ---------- */
+  :root {
+    --panel: #ffffff;      --panel-2: #f1f4f7;   --linea: #e2e7ec;
+    --texto: #17212b;      --suave: #64727f;
+    --acento: #2479b8;     --acento-fuerte: #1b639a;
+    --fondo-a: #bcd6c4;    --fondo-b: #a9cbd8;   --dibujo: .13;
+    --mia: #e3f9d3;        --mia-suave: #4b7a3b;
+    --otra: #ffffff;       --aviso: rgba(40, 70, 80, .62);
+    --luz-nombre: 36%;     --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --panel: #17212b;    --panel-2: #222f3c;   --linea: #0e161e;
+      --texto: #eef3f7;    --suave: #8fa1b1;
+      --acento: #2f84c4;   --acento-fuerte: #3d95d6;
+      --fondo-a: #0e1820;  --fondo-b: #12222c;   --dibujo: .07;
+      --mia: #2b5278;      --mia-suave: #a5cbea;
+      --otra: #1d2a36;     --aviso: rgba(0, 0, 0, .45);
+      --luz-nombre: 70%;   --error: #ff8a80;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--texto); background: var(--panel); overflow: hidden;
+  }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; }
+  :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+  .avatar {
+    flex: none; width: 48px; height: 48px; border-radius: 50%;
+    display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 18px;
+  }
+  .icono {
+    flex: none; width: 42px; height: 42px; border-radius: 50%;
+    display: grid; place-items: center; color: var(--suave);
+  }
+  .icono:hover { background: var(--panel-2); }
+  .icono svg { width: 22px; height: 22px; }
+  svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- Pantalla de entrada ---------- */
+  #entrada { height: 100%; display: grid; place-items: center; padding: 24px; overflow: auto; }
+  #entrada form { width: 100%; max-width: 340px; text-align: center; }
+  #entrada .logo {
+    width: 108px; height: 108px; margin: 0 auto 22px; border-radius: 50%;
+    background: var(--acento); color: #fff; display: grid; place-items: center;
+  }
+  #entrada .logo svg { width: 54px; height: 54px; }
+  #entrada h1 { margin: 0 0 6px; font-size: 27px; }
+  #entrada p { margin: 0 0 26px; color: var(--suave); }
+  #entrada label { display: block; text-align: left; font-size: 13px; color: var(--suave); margin: 0 0 6px 2px; }
+  #entrada input, #entrada select {
+    width: 100%; height: 50px; padding: 0 14px; margin-bottom: 16px;
+    border: 1px solid var(--suave); border-radius: 11px; background: var(--panel); font-size: 16px;
+  }
+  .principal {
+    width: 100%; height: 50px; border-radius: 11px; background: var(--acento);
+    color: #fff; font-weight: 600; font-size: 16px;
+  }
+  .principal:hover { background: var(--acento-fuerte); }
+
+  /* ---------- Aplicación: salas a la izquierda, chat a la derecha ---------- */
+  #app { height: 100%; display: grid; grid-template-columns: 330px 1fr; }
+  aside { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--linea); }
+  .cabecera {
+    height: 60px; flex: none; display: flex; align-items: center; gap: 10px;
+    padding: 0 10px 0 16px; background: var(--panel); border-bottom: 1px solid var(--linea);
+  }
+  .cabecera .avatar { width: 40px; height: 40px; font-size: 16px; }
+  .cabecera .datos { flex: 1; min-width: 0; }
+  .cabecera strong, .cabecera small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cabecera small { color: var(--suave); font-size: 13px; }
+  .cabecera small.bien { color: var(--acento-fuerte); }
+
+  #salas { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1; }
+  #salas button {
+    width: 100%; display: flex; align-items: center; gap: 12px;
+    padding: 9px 10px; border-radius: 11px; text-align: left;
+  }
+  #salas button:hover { background: var(--panel-2); }
+  #salas .activa, #salas .activa:hover { background: var(--acento); color: #fff; }
+  #salas .centro { flex: 1; min-width: 0; }
+  #salas .fila { display: flex; align-items: baseline; gap: 8px; }
+  #salas .fila strong { flex: 1; }
+  #salas .fila strong, #salas .ultimo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #salas time { font-size: 12px; color: var(--suave); }
+  #salas .ultimo { flex: 1; font-size: 14px; color: var(--suave); }
+  #salas .activa time, #salas .activa .ultimo { color: #fff; }
+  .contador {
+    min-width: 22px; padding: 1px 7px; border-radius: 11px; text-align: center;
+    background: var(--acento); color: #fff; font-size: 12px; font-weight: 600;
+  }
+
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+  #volver { display: none; margin-left: -10px; }
+
+  #zona {
+    flex: 1; min-height: 0; position: relative;
+    background: linear-gradient(160deg, var(--fondo-a), var(--fondo-b));
+  }
+  /* Dibujitos del fondo: un SVG propio que se repite */
+  #zona::before {
+    content: ""; position: absolute; inset: 0; opacity: var(--dibujo); pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke='%23577' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 24h34v22H34l-9 8v-8h-7z'/%3E%3Cpath d='M104 20l-14 14 14 14M124 20l14 14-14 14'/%3E%3Ccircle cx='40' cy='106' r='15'/%3E%3Cpath d='M34 103v1M46 103v1M33 111q7 6 14 0'/%3E%3Cpath d='M98 84h30v20q0 9-9 9h-12q-9 0-9-9zM128 90h6q5 0 5 5t-5 5h-6M106 76v-5M118 76v-5'/%3E%3Cpath d='M84 140l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z'/%3E%3Cpath d='M150 136v24M138 148h24M158 60l6 6M164 60l-6 6'/%3E%3C/svg%3E");
+  }
+  #mensajes { position: absolute; inset: 0; overflow-y: auto; padding: 14px 16px 8px; }
+  #mensajes .columna { max-width: 720px; min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; justify-content: flex-end; }
+
+  .aviso {
+    align-self: center; margin: 10px 0; padding: 4px 12px; border-radius: 14px;
+    background: var(--aviso); color: #fff; font-size: 13px; font-weight: 500; text-align: center;
+  }
+  .mensaje { display: flex; gap: 8px; align-items: flex-end; margin-top: 3px; max-width: 85%; }
+  .mensaje.primero { margin-top: 10px; }
+  .mensaje .avatar { width: 34px; height: 34px; font-size: 14px; }
+  .mensaje .hueco { flex: none; width: 34px; }
+  .burbuja {
+    min-width: 0; padding: 6px 10px 7px; border-radius: 15px;
+    background: var(--otra); box-shadow: 0 1px 1px rgba(0, 0, 0, .13);
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .burbuja .autor { display: block; font-size: 14px; font-weight: 600; }
+  .burbuja .hora { float: right; margin: 6px -2px -3px 12px; font-size: 12px; color: var(--suave); white-space: nowrap; }
+  .burbuja .hora svg { width: 14px; height: 14px; vertical-align: -2px; margin-left: 3px; }
+  .mensaje.ultimo .burbuja { border-bottom-left-radius: 4px; }
+  .mensaje.mio { align-self: flex-end; }
+  .mensaje.mio .burbuja { background: var(--mia); }
+  .mensaje.mio .hora { color: var(--mia-suave); }
+  .mensaje.mio.ultimo .burbuja { border-bottom-left-radius: 15px; border-bottom-right-radius: 4px; }
+  .nuevo { animation: entrar .18s ease-out; }
+  @keyframes entrar { from { opacity: 0; transform: translateY(10px); } }
+  @media (prefers-reduced-motion: reduce) { .nuevo { animation: none; } }
+
+  #bajar {
+    position: absolute; right: 16px; bottom: 12px; height: 42px; padding: 0 16px; border-radius: 21px;
+    background: var(--panel); color: var(--acento-fuerte); font-weight: 600; box-shadow: 0 1px 5px rgba(0, 0, 0, .3);
+  }
+
+  #redactar {
+    flex: none; display: flex; align-items: flex-end; gap: 8px;
+    padding: 8px 12px; background: var(--panel); border-top: 1px solid var(--linea);
+  }
+  #texto {
+    flex: 1; min-width: 0; resize: none; height: 44px; max-height: 150px; padding: 11px 16px; line-height: 22px;
+    border: 0; border-radius: 22px; background: var(--panel-2); font-size: 16px;
+  }
+  #texto:focus { outline: 1px solid var(--acento); outline-offset: 0; }
+  #texto::placeholder { color: var(--suave); }
+  #enviar { width: 44px; height: 44px; background: var(--acento); color: #fff; }
+  #enviar:hover { background: var(--acento-fuerte); }
+  #enviar:disabled { background: var(--panel-2); color: var(--suave); cursor: default; }
+  #resto { align-self: center; font-size: 13px; color: var(--suave); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Panel con el JSON que viaja por la red ---------- */
+  #protocolo {
+    flex: none; height: 190px; margin: 0; padding: 10px 14px; overflow: auto; font: 12px/1.6 ui-monospace, Consolas, monospace;
+    background: #101820; color: #cfe3f2; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  #error {
+    position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); width: max-content; max-width: 90%;
+    padding: 10px 16px; border-radius: 11px; background: #23303c; color: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .35);
+  }
+
+  /* ---------- Móvil: se ve la lista O el chat ---------- */
+  @media (max-width: 720px) {
+    #app { grid-template-columns: 1fr; }
+    #app.en-chat aside, #app:not(.en-chat) main { display: none; }
+    #volver { display: grid; }
+    .mensaje { max-width: 92%; }
+  }
+</style>
 </head>
 <body>
-  <h1>Prueba del chat WebSocket</h1>
 
-  <!-- 1. Tu nombre y el botón para conectarte -->
-  <input id="nombre" placeholder="Tu nombre" value="ana">
-  <button onclick="conectar()">Conectar</button>
-  <br><br>
-  <!-- 2. El mensaje y el botón para enviarlo -->
-  <input id="texto" placeholder="Escribe un mensaje">
-  <button onclick="enviar()">Enviar</button>
+<!-- 1. ENTRADA: nombre y servidor -->
+<section id="entrada">
+  <form>
+    <div class="logo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12h-8l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/></svg>
+    </div>
+    <h1>UDIT Chat</h1>
+    <p>Elige un nombre y empieza a hablar.</p>
+    <label for="nombre">Tu nombre</label>
+    <input id="nombre" maxlength="20" autocomplete="off" required autofocus>
+    <label for="servidor">Servidor</label>
+    <select id="servidor">
+      <option value="wss://reto05-chat.onrender.com">Render (en la nube)</option>
+      <option value="ws://localhost:8080">Mi ordenador (localhost:8080)</option>
+    </select>
+    <button class="principal">Entrar al chat</button>
+  </form>
+</section>
 
-  <!-- 3. Aquí se anota todo lo que pasa -->
-  <pre id="registro"></pre>
+<!-- 2. APLICACIÓN -->
+<div id="app" hidden>
+  <aside>
+    <header class="cabecera">
+      <div class="avatar" id="miAvatar"></div>
+      <div class="datos"><strong id="miNombre"></strong><small id="estado" role="status"></small></div>
+      <button class="icono" id="salir" title="Salir" aria-label="Salir">
+        <svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>
+      </button>
+    </header>
+    <ul id="salas"></ul>
+  </aside>
 
-  <script>
-    const SERVIDOR = "ws://localhost:8080";  // el servidor Java
-    const CONVERSACION = "con-general";
-    let ws;                                  // la conexión WebSocket
+  <main>
+    <header class="cabecera">
+      <button class="icono" id="volver" aria-label="Volver a las salas">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="avatar" id="salaAvatar"></div>
+      <div class="datos"><strong id="salaNombre"></strong><small id="salaInfo"></small></div>
+      <button class="icono" id="verProtocolo" title="Ver el JSON del protocolo" aria-label="Ver el JSON del protocolo" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg>
+      </button>
+    </header>
+    <div id="zona">
+      <div id="mensajes" role="log" tabindex="0" aria-label="Mensajes"><div class="columna"></div></div>
+      <button id="bajar" hidden>Mensajes nuevos</button>
+    </div>
+    <pre id="protocolo" hidden></pre>
+    <form id="redactar">
+      <textarea id="texto" rows="1" placeholder="Escribe un mensaje" aria-label="Escribe un mensaje"></textarea>
+      <span id="resto" hidden></span>
+      <button class="icono" id="enviar" aria-label="Enviar" disabled>
+        <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      </button>
+    </form>
+    <div id="error" role="alert" hidden></div>
+  </main>
+</div>
 
-    // Añade una línea al registro de la página
-    function anotar(texto) {
-      document.getElementById("registro").textContent += texto + "\n";
-    }
+<script>
+  const $ = (id) => document.getElementById(id);
+  const MAX_TEXTO = 1000; // el mismo límite que Protocolo.MAX_TEXTO en el servidor
 
-    function conectar() {
-      ws = new WebSocket(SERVIDOR);
+  // Las salas. El servidor ya admite varias conversaciones por la misma conexión:
+  // basta con enviar un UNIRSE por cada conversacionId.
+  const salas = [
+    { id: "con-general",  nombre: "General",      tono: 268, mensajes: [], sinLeer: 0 },
+    { id: "con-clase",    nombre: "Clase de DAM", tono: 18,  mensajes: [], sinLeer: 0 },
+    { id: "con-descanso", nombre: "Descanso",     tono: 165, mensajes: [], sinLeer: 0 },
+  ];
+  let salaActiva = salas[0];
 
-      // Se ejecuta cuando la conexión se abre
-      ws.onopen = () => {
-        anotar("Conectado al servidor");
-        // Primer mensaje del protocolo: UNIRSE a la conversación
-        ws.send(JSON.stringify({
-          evento: "UNIRSE",
-          conversacionId: CONVERSACION,
-          usuarioId: document.getElementById("nombre").value
-        }));
-      };
+  let ws = null;          // la conexión WebSocket
+  let yo = "";            // mi nombre
+  let servidor = "";      // dirección del servidor
+  let intentos = 0;       // reconexiones seguidas sin éxito
+  let temporizador = null;
 
-      // Se ejecuta cada vez que el servidor nos envía algo
-      ws.onmessage = (e) => anotar("Recibido: " + e.data);
+  // ------------------------------------------------------------------
+  // CONEXIÓN Y PROTOCOLO
+  // ------------------------------------------------------------------
 
-      ws.onerror = () => anotar("Error en la conexión");
-      ws.onclose = () => anotar("Conexión cerrada");
-    }
+  function conectar() {
+    const conexion = new WebSocket(servidor);
+    ws = conexion;
+    ponerEstado(intentos === 0 ? "Conectando…" : "Reconectando…");
+    // Render duerme el servicio gratuito: si tarda, explicamos por qué.
+    const lento = setTimeout(() => {
+      if (conexion === ws && conexion.readyState === WebSocket.CONNECTING) ponerEstado("Despertando el servidor…");
+    }, 4000);
 
-    function enviar() {
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        // Segundo mensaje del protocolo: ENVIAR un texto
-        ws.send(JSON.stringify({
-          evento: "ENVIAR",
-          conversacionId: CONVERSACION,
-          texto: document.getElementById("texto").value
-        }));
-      } else {
-        anotar("Primero pulsa Conectar");
+    conexion.onopen = () => {
+      clearTimeout(lento);
+      if (conexion !== ws) return;
+      intentos = 0;
+      ponerEstado("En línea", true);
+      // Primer mensaje del protocolo: UNIRSE, uno por cada sala
+      for (const sala of salas) {
+        mandar({ evento: "UNIRSE", conversacionId: sala.id, usuarioId: yo });
       }
+    };
+
+    conexion.onmessage = (e) => {
+      if (conexion !== ws) return;
+      anotar("←", e.data);
+      recibir(JSON.parse(e.data));
+    };
+
+    conexion.onclose = () => {
+      clearTimeout(lento);
+      if (conexion !== ws) return; // la cerramos nosotros al salir
+      // Esperamos cada vez un poco más (1, 2, 4... hasta 15 s) para no saturar
+      const espera = Math.min(15, 2 ** intentos++);
+      ponerEstado("Sin conexión. Reintentando…");
+      temporizador = setTimeout(conectar, espera * 1000);
+    };
+  }
+
+  function recibir(datos) {
+    if (datos.evento === "HISTORIAL") {
+      const sala = salas.find((s) => s.id === datos.conversacionId);
+      if (!sala) return;
+      sala.mensajes = datos.mensajes;
+      if (sala === salaActiva) pintarMensajes();
+      pintarSalas();
+    } else if (datos.evento === "MENSAJE") {
+      const sala = salas.find((s) => s.id === datos.mensaje.conversacionId);
+      if (!sala) return;
+      sala.mensajes.push(datos.mensaje);
+      if (sala === salaActiva) {
+        const mio = datos.mensaje.emisorId === yo;
+        const abajo = estaAbajo();
+        pintarMensajes(true, mio || abajo);
+        if (!mio && !abajo) $("bajar").hidden = false;
+      }
+      if (sala !== salaActiva || !chatVisible()) sala.sinLeer++;
+      pintarSalas();
+    } else if (datos.evento === "ERROR") {
+      mostrarError(datos.mensaje);
     }
-  </script>
+  }
+
+  function mandar(objeto) {
+    const json = JSON.stringify(objeto);
+    ws.send(json);
+    anotar("→", json);
+  }
+
+  function enviarTexto() {
+    const texto = $("texto").value.trim();
+    if (!texto || texto.length > MAX_TEXTO || !conectado()) return;
+    // Segundo mensaje del protocolo: ENVIAR. El servidor pone id, emisor y fecha.
+    mandar({ evento: "ENVIAR", conversacionId: salaActiva.id, texto });
+    $("texto").value = "";
+    ajustarTexto();
+  }
+
+  const conectado = () => ws !== null && ws.readyState === WebSocket.OPEN;
+
+  // ------------------------------------------------------------------
+  // PINTAR LA PANTALLA
+  // Siempre con textContent, nunca innerHTML con datos de otros usuarios:
+  // así nadie puede colar código HTML dentro de un mensaje.
+  // ------------------------------------------------------------------
+
+  function crear(etiqueta, clase, texto) {
+    const e = document.createElement(etiqueta);
+    if (clase) e.className = clase;
+    if (texto !== undefined) e.textContent = texto;
+    return e;
+  }
+
+  /** Un tono de color fijo para cada nombre (siempre el mismo). */
+  function tono(nombre) {
+    let n = 0;
+    for (const letra of nombre) n = (n * 31 + letra.codePointAt(0)) % 360;
+    return n;
+  }
+
+  function ponerAvatar(e, nombre, color = tono(nombre)) {
+    e.textContent = [...nombre][0].toUpperCase();
+    e.style.background = `hsl(${color} 50% 38%)`;
+    e.setAttribute("aria-hidden", "true");
+    return e;
+  }
+
+  const hora = (iso) => new Date(iso).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
+
+  function dia(iso) {
+    const fecha = new Date(iso);
+    const ayer = new Date();
+    ayer.setDate(ayer.getDate() - 1);
+    if (fecha.toDateString() === new Date().toDateString()) return "Hoy";
+    if (fecha.toDateString() === ayer.toDateString()) return "Ayer";
+    return fecha.toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" });
+  }
+
+  function pintarSalas() {
+    $("salas").replaceChildren(...salas.map((sala) => {
+      const ultimo = sala.mensajes.at(-1);
+      const boton = crear("button", sala === salaActiva ? "activa" : "");
+      const centro = crear("div", "centro");
+      const arriba = crear("div", "fila");
+      const abajo = crear("div", "fila");
+      arriba.append(crear("strong", "", sala.nombre));
+      if (ultimo) arriba.append(crear("time", "", hora(ultimo.enviadoEn)));
+      abajo.append(crear("span", "ultimo", ultimo
+        ? `${ultimo.emisorId === yo ? "Tú" : ultimo.emisorId}: ${ultimo.texto}` : "Sin mensajes"));
+      if (sala.sinLeer) abajo.append(crear("span", "contador", sala.sinLeer));
+      centro.append(arriba, abajo);
+      boton.append(ponerAvatar(crear("div", "avatar"), sala.nombre, sala.tono), centro);
+      boton.onclick = () => abrirSala(sala);
+      const li = crear("li");
+      li.append(boton);
+      return li;
+    }));
+  }
+
+  function abrirSala(sala) {
+    salaActiva = sala;
+    sala.sinLeer = 0;
+    $("app").classList.add("en-chat");
+    $("salaNombre").textContent = sala.nombre;
+    ponerAvatar($("salaAvatar"), sala.nombre, sala.tono);
+    pintarSalas();
+    pintarMensajes();
+    if (matchMedia("(min-width: 721px)").matches) $("texto").focus();
+  }
+
+  function pintarMensajes(animarUltimo = false, bajar = true) {
+    const lista = salaActiva.mensajes;
+    const columna = $("mensajes").firstElementChild;
+    columna.replaceChildren();
+    if (lista.length === 0) columna.append(crear("div", "aviso", "Aún no hay mensajes. Escribe el primero."));
+
+    lista.forEach((m, i) => {
+      const anterior = lista[i - 1];
+      const siguiente = lista[i + 1];
+      const cambiaDia = !anterior || dia(anterior.enviadoEn) !== dia(m.enviadoEn);
+      if (cambiaDia) columna.append(crear("div", "aviso", dia(m.enviadoEn)));
+
+      // Los mensajes seguidos de la misma persona forman un grupo
+      const primero = cambiaDia || anterior.emisorId !== m.emisorId;
+      const ultimo = !siguiente || siguiente.emisorId !== m.emisorId || dia(siguiente.enviadoEn) !== dia(m.enviadoEn);
+      const mio = m.emisorId === yo;
+
+      const fila = crear("div", "mensaje");
+      fila.classList.toggle("mio", mio);
+      fila.classList.toggle("primero", primero);
+      fila.classList.toggle("ultimo", ultimo);
+      fila.classList.toggle("nuevo", animarUltimo && !siguiente);
+
+      const burbuja = crear("div", "burbuja");
+      if (!mio) {
+        fila.append(ultimo ? ponerAvatar(crear("div", "avatar"), m.emisorId) : crear("div", "hueco"));
+        if (primero) {
+          const autor = crear("span", "autor", m.emisorId);
+          autor.style.color = `hsl(${tono(m.emisorId)} 60% var(--luz-nombre))`;
+          burbuja.append(autor);
+        }
+      }
+      burbuja.append(crear("span", "", m.texto), crear("span", "hora", hora(m.enviadoEn)));
+      fila.append(burbuja);
+      columna.append(fila);
+    });
+
+    const personas = new Set(lista.map((m) => m.emisorId)).size;
+    $("salaInfo").textContent = personas === 0 ? "Sala abierta"
+      : personas === 1 ? "1 persona ha escrito" : `${personas} personas han escrito`;
+    if (bajar) irAbajo();
+  }
+
+  function estaAbajo() {
+    const c = $("mensajes");
+    return c.scrollHeight - c.scrollTop - c.clientHeight < 80;
+  }
+
+  function irAbajo() {
+    $("mensajes").scrollTop = $("mensajes").scrollHeight;
+    $("bajar").hidden = true;
+  }
+
+  const chatVisible = () => $("mensajes").offsetParent !== null;
+
+  function ponerEstado(texto, bien = false) {
+    $("estado").textContent = texto;
+    $("estado").classList.toggle("bien", bien);
+    ajustarTexto();
+  }
+
+  let ocultarError = null;
+  function mostrarError(texto) {
+    $("error").textContent = texto;
+    $("error").hidden = false;
+    clearTimeout(ocultarError);
+    ocultarError = setTimeout(() => ($("error").hidden = true), 4000);
+  }
+
+  /** Anota en el panel inferior el JSON exacto que se envía (→) y se recibe (←). */
+  function anotar(flecha, json) {
+    const panel = $("protocolo");
+    panel.append(`${flecha} ${json}\n`);
+    panel.scrollTop = panel.scrollHeight;
+  }
+
+  /** El campo crece con el texto y avisa al acercarse al límite. */
+  function ajustarTexto() {
+    const campo = $("texto");
+    campo.style.height = "44px";
+    campo.style.height = Math.min(150, campo.scrollHeight) + "px";
+    const largo = campo.value.trim().length;
+    $("resto").hidden = largo < MAX_TEXTO - 100;
+    $("resto").textContent = MAX_TEXTO - largo;
+    $("resto").style.color = largo > MAX_TEXTO ? "var(--error)" : "";
+    $("enviar").disabled = largo === 0 || largo > MAX_TEXTO || !conectado();
+  }
+
+  // ------------------------------------------------------------------
+  // BOTONES Y TECLADO
+  // ------------------------------------------------------------------
+
+  $("entrada").querySelector("form").onsubmit = (e) => {
+    e.preventDefault();
+    yo = $("nombre").value.trim();
+    if (!yo) return;
+    servidor = $("servidor").value;
+    $("entrada").hidden = true;
+    $("app").hidden = false;
+    $("miNombre").textContent = yo;
+    ponerAvatar($("miAvatar"), yo);
+    abrirSala(salaActiva);
+    conectar();
+  };
+
+  $("salir").onclick = () => {
+    const conexion = ws;
+    ws = null; // así onclose sabe que no hay que reconectar
+    clearTimeout(temporizador);
+    conexion.close();
+    intentos = 0;
+    for (const sala of salas) { sala.mensajes = []; sala.sinLeer = 0; }
+    $("protocolo").textContent = "";
+    $("app").hidden = true;
+    $("entrada").hidden = false;
+    $("nombre").focus();
+  };
+
+  $("redactar").onsubmit = (e) => { e.preventDefault(); enviarTexto(); };
+  $("texto").oninput = ajustarTexto;
+  $("texto").onkeydown = (e) => {
+    // Intro envía; Mayús + Intro hace un salto de línea
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); enviarTexto(); }
+  };
+  $("bajar").onclick = irAbajo;
+  $("mensajes").onscroll = () => { if (estaAbajo()) $("bajar").hidden = true; };
+  $("volver").onclick = () => $("app").classList.remove("en-chat");
+  $("verProtocolo").onclick = () => {
+    const abajo = estaAbajo();
+    const panel = $("protocolo");
+    panel.hidden = !panel.hidden;
+    $("verProtocolo").setAttribute("aria-pressed", String(!panel.hidden));
+    panel.scrollTop = panel.scrollHeight;
+    if (abajo) irAbajo();
+  };
+</script>
 </body>
 </html>

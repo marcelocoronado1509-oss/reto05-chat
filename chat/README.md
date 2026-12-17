@@ -49,9 +49,9 @@ docker run --env-file .env -p 8080:8080 udit-chat
 mvn test
 ```
 
-Para probarlo a mano, arranca el servidor y abre `prueba-websocket.html` en dos
-pestañas. Pon un nombre distinto en cada una, pulsa **Conectar** y envía un
-mensaje: aparece en las dos.
+Para probarlo a mano, abre `prueba-websocket.html` en dos pestañas. Escribe un
+nombre distinto en cada una, elige el servidor (Render o tu ordenador) y entra.
+El botón `< >` muestra el JSON que se envía y se recibe.
 
 ## Protocolo
 
