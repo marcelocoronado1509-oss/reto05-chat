@@ -5,7 +5,11 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Traduce entre el texto JSON que viaja por la red y los objetos Java.
@@ -20,15 +24,26 @@ public final class Protocolo {
     public static final String MENSAJE = "MENSAJE";
     public static final String ERROR = "ERROR";
     public static final String HISTORIAL = "HISTORIAL";
+    // Usuarios conectados, chats privados y confirmaciones de lectura
+    public static final String ENTRAR = "ENTRAR";
+    public static final String USUARIOS = "USUARIOS";
+    public static final String CREAR = "CREAR";
+    public static final String CONVERSACIONES = "CONVERSACIONES";
+    public static final String LEIDO = "LEIDO";
 
     // --- Códigos de error (los mismos que en docs/diseno-chat.md, apartado 4.4) ---
     public static final String FORMATO_INVALIDO = "FORMATO_INVALIDO";
     public static final String MENSAJE_INVALIDO = "MENSAJE_INVALIDO";
     public static final String NO_PARTICIPANTE = "NO_PARTICIPANTE";
+    public static final String CONVERSACION_NO_EXISTE = "CONVERSACION_NO_EXISTE";
     public static final String ERROR_INTERNO = "ERROR_INTERNO";
 
     /** Longitud máxima del texto de un mensaje, según el diseño. */
     public static final int MAX_TEXTO = 1000;
+    /** Longitud máxima del nombre de un usuario. */
+    public static final int MAX_NOMBRE = 40;
+    /** Máximo de personas en un chat privado, contando a quien lo crea. */
+    public static final int MAX_PARTICIPANTES = 20;
 
     // Un solo Gson para toda la clase: es seguro compartirlo entre hilos.
     // Por defecto escribe el JSON en UNA línea, justo lo que necesitamos.
@@ -47,6 +62,16 @@ public final class Protocolo {
     public record Unirse(String conversacionId, String usuarioId) { }
 
     public record Enviar(String conversacionId, String texto) { }
+
+    public record Entrar(String usuarioId) { }
+
+    public record Crear(List<String> participantes) { }
+
+    public record Leido(String conversacionId, String hasta) {
+        public Instant fecha() {
+            return Instant.parse(hasta);
+        }
+    }
 
     // ------------------------------------------------------------------
     // LEER: de texto JSON a objetos Java
@@ -99,6 +124,41 @@ public final class Protocolo {
         return enviar;
     }
 
+    /** Convierte el JSON de un evento ENTRAR y comprueba el nombre. */
+    public static Entrar leerEntrar(String json) throws ProtocoloException {
+        Entrar entrar = convertir(json, Entrar.class);
+        validarNombre(entrar.usuarioId());
+        return entrar;
+    }
+
+    /** Convierte el JSON de un evento CREAR y comprueba los participantes. */
+    public static Crear leerCrear(String json) throws ProtocoloException {
+        Crear crear = convertir(json, Crear.class);
+        if (crear.participantes() == null || crear.participantes().isEmpty()
+                || crear.participantes().size() > MAX_PARTICIPANTES) {
+            throw new ProtocoloException(FORMATO_INVALIDO, "Elige entre 1 y "
+                    + (MAX_PARTICIPANTES - 1) + " personas");
+        }
+        for (String nombre : crear.participantes()) {
+            validarNombre(nombre);
+        }
+        return crear;
+    }
+
+    /** Convierte el JSON de un evento LEIDO y comprueba la fecha. */
+    public static Leido leerLeido(String json) throws ProtocoloException {
+        Leido leido = convertir(json, Leido.class);
+        if (estaVacio(leido.conversacionId()) || estaVacio(leido.hasta())) {
+            throw new ProtocoloException(FORMATO_INVALIDO, "Faltan conversacionId o hasta");
+        }
+        try {
+            leido.fecha();
+        } catch (DateTimeParseException e) {
+            throw new ProtocoloException(FORMATO_INVALIDO, "La fecha no es válida");
+        }
+        return leido;
+    }
+
     // ------------------------------------------------------------------
     // ESCRIBIR: de objetos Java a texto JSON (lo que ENVÍA EL SERVIDOR)
     // ------------------------------------------------------------------
@@ -120,12 +180,45 @@ public final class Protocolo {
         return GSON.toJson(objeto);
     }
 
-    /** Construye {"evento":"HISTORIAL","conversacionId":"...","mensajes":[...]}. */
-    public static String historialJson(String conversacionId, List<Mensaje> mensajes) {
+    /**
+     * Construye {"evento":"HISTORIAL","conversacionId":"...","mensajes":[...],
+     * "lecturas":{"ana":"fecha",...}}.
+     */
+    public static String historialJson(String conversacionId, List<Mensaje> mensajes,
+            Map<String, Instant> lecturas) {
         JsonObject objeto = new JsonObject();
         objeto.addProperty("evento", HISTORIAL);
         objeto.addProperty("conversacionId", conversacionId);
         objeto.add("mensajes", GSON.toJsonTree(mensajes)); // la lista de mensajes
+        JsonObject fechas = new JsonObject();
+        lecturas.forEach((usuario, hasta) -> fechas.addProperty(usuario, hasta.toString()));
+        objeto.add("lecturas", fechas);
+        return GSON.toJson(objeto);
+    }
+
+    /** Construye {"evento":"USUARIOS","usuarios":["ana","luis"]}. */
+    public static String usuariosJson(Collection<String> usuarios) {
+        JsonObject objeto = new JsonObject();
+        objeto.addProperty("evento", USUARIOS);
+        objeto.add("usuarios", GSON.toJsonTree(usuarios));
+        return GSON.toJson(objeto);
+    }
+
+    /** Construye {"evento":"CONVERSACIONES","conversaciones":[...]}. */
+    public static String conversacionesJson(List<Conversacion> conversaciones) {
+        JsonObject objeto = new JsonObject();
+        objeto.addProperty("evento", CONVERSACIONES);
+        objeto.add("conversaciones", GSON.toJsonTree(conversaciones));
+        return GSON.toJson(objeto);
+    }
+
+    /** Construye {"evento":"LEIDO","conversacionId":"...","usuarioId":"...","hasta":"..."}. */
+    public static String leidoJson(String conversacionId, String usuarioId, Instant hasta) {
+        JsonObject objeto = new JsonObject();
+        objeto.addProperty("evento", LEIDO);
+        objeto.addProperty("conversacionId", conversacionId);
+        objeto.addProperty("usuarioId", usuarioId);
+        objeto.addProperty("hasta", hasta.toString());
         return GSON.toJson(objeto);
     }
 
@@ -143,6 +236,13 @@ public final class Protocolo {
             return objeto;
         } catch (JsonParseException e) {
             throw new ProtocoloException(FORMATO_INVALIDO, "JSON mal formado");
+        }
+    }
+
+    private static void validarNombre(String nombre) throws ProtocoloException {
+        if (estaVacio(nombre) || nombre.length() > MAX_NOMBRE) {
+            throw new ProtocoloException(FORMATO_INVALIDO,
+                    "El nombre debe tener entre 1 y " + MAX_NOMBRE + " caracteres");
         }
     }
 

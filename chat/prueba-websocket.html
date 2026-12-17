@@ -11,7 +11,7 @@
     --texto: #17212b;      --suave: #64727f;
     --acento: #2479b8;     --acento-fuerte: #1b639a;
     --fondo-a: #bcd6c4;    --fondo-b: #a9cbd8;   --dibujo: .13;
-    --mia: #e3f9d3;        --mia-suave: #4b7a3b;
+    --mia: #e3f9d3;        --mia-suave: #4b7a3b;   --gris: #85927c;  --azul: #1183dc;
     --otra: #ffffff;       --aviso: rgba(40, 70, 80, .62);
     --luz-nombre: 36%;     --error: #b3261e;
   }
@@ -21,7 +21,7 @@
       --texto: #eef3f7;    --suave: #8fa1b1;
       --acento: #2f84c4;   --acento-fuerte: #3d95d6;
       --fondo-a: #0e1820;  --fondo-b: #12222c;   --dibujo: .07;
-      --mia: #2b5278;      --mia-suave: #a5cbea;
+      --mia: #2b5278;      --mia-suave: #a5cbea;   --gris: #9aacbd;  --azul: #5cc4ff;
       --otra: #1d2a36;     --aviso: rgba(0, 0, 0, .45);
       --luz-nombre: 70%;   --error: #ff8a80;
     }
@@ -103,6 +103,8 @@
     background: var(--acento); color: #fff; font-size: 12px; font-weight: 600;
   }
 
+  #salas .activa .contador { background: #fff; color: var(--acento-fuerte); }
+
   main { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
   #volver { display: none; margin-left: -10px; }
 
@@ -133,7 +135,12 @@
   }
   .burbuja .autor { display: block; font-size: 14px; font-weight: 600; }
   .burbuja .hora { float: right; margin: 6px -2px -3px 12px; font-size: 12px; color: var(--suave); white-space: nowrap; }
-  .burbuja .hora svg { width: 14px; height: 14px; vertical-align: -2px; margin-left: 3px; }
+  /* Las dos palomitas: grises = enviado, azules = leído */
+  .palomitas { width: 19px; height: 12px; margin-left: 4px; vertical-align: -1px; color: var(--gris); transition: color .25s; }
+  .palomitas.leido { color: var(--azul); }
+  #salas .palomitas { flex: none; margin: 0; align-self: center; }
+  #salas .activa .palomitas { color: rgba(255, 255, 255, .6); }
+  #salas .activa .palomitas.leido { color: #fff; }
   .mensaje.ultimo .burbuja { border-bottom-left-radius: 4px; }
   .mensaje.mio { align-self: flex-end; }
   .mensaje.mio .burbuja { background: var(--mia); }
@@ -162,6 +169,34 @@
   #enviar:hover { background: var(--acento-fuerte); }
   #enviar:disabled { background: var(--panel-2); color: var(--suave); cursor: default; }
   #resto { align-self: center; font-size: 13px; color: var(--suave); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Ventana de "Nuevo chat privado" ---------- */
+  #nuevo {
+    width: min(400px, calc(100vw - 32px)); max-height: min(600px, calc(100vh - 48px)); padding: 0;
+    border: 0; border-radius: 15px; background: var(--panel); color: var(--texto); box-shadow: 0 8px 40px rgba(0, 0, 0, .4);
+  }
+  #nuevo::backdrop { background: rgba(0, 0, 0, .5); }
+  #nuevo form { display: flex; flex-direction: column; padding: 20px; gap: 12px; }
+  #nuevo h2 { margin: 0; font-size: 19px; }
+  #nuevo p { margin: 0; font-size: 14px; color: var(--suave); }
+  #personas { list-style: none; margin: 0 -8px; padding: 0; max-height: 250px; overflow-y: auto; }
+  #personas label { display: flex; align-items: center; gap: 12px; padding: 7px 8px; border-radius: 11px; cursor: pointer; }
+  #personas label:hover { background: var(--panel-2); }
+  #personas .avatar { width: 40px; height: 40px; font-size: 16px; }
+  #personas span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #personas small { display: block; color: var(--suave); }
+  #personas small.bien { color: var(--acento-fuerte); }
+  #personas input { width: 20px; height: 20px; accent-color: var(--acento); }
+  .anadir { display: flex; gap: 8px; }
+  .anadir input {
+    flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--suave); border-radius: 11px;
+    background: var(--panel); font-size: 16px;
+  }
+  .secundario { height: 44px; padding: 0 14px; border-radius: 11px; color: var(--acento-fuerte); font-weight: 600; }
+  .secundario:hover { background: var(--panel-2); }
+  .acciones { display: flex; justify-content: flex-end; gap: 8px; }
+  .acciones .principal { width: auto; height: 44px; padding: 0 18px; }
+  .principal:disabled { background: var(--panel-2); color: var(--suave); cursor: default; }
 
   /* ---------- Panel con el JSON que viaja por la red ---------- */
   #protocolo {
@@ -209,6 +244,9 @@
     <header class="cabecera">
       <div class="avatar" id="miAvatar"></div>
       <div class="datos"><strong id="miNombre"></strong><small id="estado" role="status"></small></div>
+      <button class="icono" id="nuevoChat" title="Nuevo chat privado" aria-label="Nuevo chat privado">
+        <svg viewBox="0 0 24 24"><path d="M12 5H5v14h14v-7"/><path d="M18 3l3 3-9 9H9v-3z"/></svg>
+      </button>
       <button class="icono" id="salir" title="Salir" aria-label="Salir">
         <svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>
       </button>
@@ -243,18 +281,38 @@
   </main>
 </div>
 
+<!-- 3. NUEVO CHAT PRIVADO -->
+<dialog id="nuevo" aria-labelledby="tituloNuevo">
+  <form>
+    <h2 id="tituloNuevo">Nuevo chat privado</h2>
+    <p>Elige con quién quieres hablar. Si marcas a varias personas, será un grupo.</p>
+    <ul id="personas"></ul>
+    <div class="anadir">
+      <input id="otro" maxlength="20" autocomplete="off" placeholder="Añadir por su nombre" aria-label="Añadir a alguien por su nombre">
+      <button type="button" class="secundario" id="anadir">Añadir</button>
+    </div>
+    <div class="acciones">
+      <button type="button" class="secundario" id="cancelar">Cancelar</button>
+      <button class="principal" id="crear" disabled>Crear chat</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
   const $ = (id) => document.getElementById(id);
   const MAX_TEXTO = 1000; // el mismo límite que Protocolo.MAX_TEXTO en el servidor
 
-  // Las salas. El servidor ya admite varias conversaciones por la misma conexión:
-  // basta con enviar un UNIRSE por cada conversacionId.
-  const salas = [
-    { id: "con-general",  nombre: "General",      tono: 268, mensajes: [], sinLeer: 0 },
-    { id: "con-clase",    nombre: "Clase de DAM", tono: 18,  mensajes: [], sinLeer: 0 },
-    { id: "con-descanso", nombre: "Descanso",     tono: 165, mensajes: [], sinLeer: 0 },
+  // Las salas abiertas, en las que entra cualquiera. Los chats privados se
+  // añaden a esta lista cuando el servidor nos los envía.
+  const abiertas = () => [
+    { id: "con-general",  nombre: "General",      tono: 268, mensajes: [], lecturas: {} },
+    { id: "con-clase",    nombre: "Clase de DAM", tono: 18,  mensajes: [], lecturas: {} },
+    { id: "con-descanso", nombre: "Descanso",     tono: 165, mensajes: [], lecturas: {} },
   ];
+  let salas = abiertas();
   let salaActiva = salas[0];
+  let conectados = [];    // nombres de los usuarios conectados ahora
+  let abrirAlLlegar = ""; // participantes del chat que acabo de crear
 
   let ws = null;          // la conexión WebSocket
   let yo = "";            // mi nombre
@@ -280,10 +338,9 @@
       if (conexion !== ws) return;
       intentos = 0;
       ponerEstado("En línea", true);
-      // Primer mensaje del protocolo: UNIRSE, uno por cada sala
-      for (const sala of salas) {
-        mandar({ evento: "UNIRSE", conversacionId: sala.id, usuarioId: yo });
-      }
+      // ENTRAR dice quién soy: el servidor responde con mis chats privados
+      mandar({ evento: "ENTRAR", usuarioId: yo });
+      for (const sala of salas) unirse(sala);
     };
 
     conexion.onmessage = (e) => {
@@ -302,28 +359,108 @@
     };
   }
 
+  /** Cada evento que puede enviarnos el servidor y qué hacemos con él. */
   function recibir(datos) {
-    if (datos.evento === "HISTORIAL") {
-      const sala = salas.find((s) => s.id === datos.conversacionId);
-      if (!sala) return;
-      sala.mensajes = datos.mensajes;
-      if (sala === salaActiva) pintarMensajes();
-      pintarSalas();
-    } else if (datos.evento === "MENSAJE") {
-      const sala = salas.find((s) => s.id === datos.mensaje.conversacionId);
-      if (!sala) return;
-      sala.mensajes.push(datos.mensaje);
-      if (sala === salaActiva) {
-        const mio = datos.mensaje.emisorId === yo;
-        const abajo = estaAbajo();
-        pintarMensajes(true, mio || abajo);
-        if (!mio && !abajo) $("bajar").hidden = false;
+    const buscar = (id) => salas.find((s) => s.id === id);
+    switch (datos.evento) {
+      case "HISTORIAL": {
+        const sala = buscar(datos.conversacionId);
+        if (!sala) return;
+        sala.mensajes = datos.mensajes;
+        sala.lecturas = datos.lecturas ?? {};
+        if (sala === salaActiva) pintarMensajes();
+        break;
       }
-      if (sala !== salaActiva || !chatVisible()) sala.sinLeer++;
-      pintarSalas();
-    } else if (datos.evento === "ERROR") {
-      mostrarError(datos.mensaje);
+      case "MENSAJE": {
+        const sala = buscar(datos.mensaje.conversacionId);
+        if (!sala) return;
+        sala.mensajes.push(datos.mensaje);
+        if (sala === salaActiva) {
+          const mio = datos.mensaje.emisorId === yo;
+          const abajo = estaAbajo();
+          pintarMensajes(true, mio || abajo);
+          if (!mio && !abajo) $("bajar").hidden = false;
+        }
+        break;
+      }
+      case "LEIDO": { // alguien ha leído: sus palomitas pasan a azul
+        const sala = buscar(datos.conversacionId);
+        if (!sala) return;
+        sala.lecturas[datos.usuarioId] = datos.hasta;
+        if (sala === salaActiva) pintarMensajes(false, estaAbajo());
+        break;
+      }
+      case "USUARIOS":
+        conectados = datos.usuarios;
+        pintarCabecera();
+        if ($("nuevo").open) pintarPersonas();
+        break;
+      case "CONVERSACIONES":
+        for (const conversacion of datos.conversaciones) anadirPrivado(conversacion);
+        break;
+      case "ERROR":
+        mostrarError(datos.mensaje);
+        return;
     }
+    marcarLeido();
+    pintarSalas();
+  }
+
+  const unirse = (sala) => mandar({ evento: "UNIRSE", conversacionId: sala.id, usuarioId: yo });
+
+  function anadirPrivado(conversacion) {
+    let sala = salas.find((s) => s.id === conversacion.id);
+    if (!sala) {
+      const otros = conversacion.participantes.filter((p) => p !== yo);
+      sala = {
+        id: conversacion.id, nombre: otros.join(", "), otros, creadaEn: conversacion.creadaEn,
+        mensajes: [], lecturas: {},
+      };
+      salas.push(sala);
+      unirse(sala);
+    }
+    // Si lo acabo de crear yo, lo abro directamente
+    if (abrirAlLlegar && abrirAlLlegar === [...sala.otros].sort().join("\n")) {
+      abrirAlLlegar = "";
+      abrirSala(sala);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // LECTURAS: dos palomitas grises = enviado, azules = leído
+  // ------------------------------------------------------------------
+
+  const momento = (iso) => (iso ? Date.parse(iso) : 0);
+
+  /** ¿Alguien que no soy yo ha leído la sala después de este mensaje? */
+  const leido = (sala, mensaje) => Object.entries(sala.lecturas)
+    .some(([usuario, hasta]) => usuario !== yo && momento(hasta) >= momento(mensaje.enviadoEn));
+
+  const sinLeer = (sala) => sala.mensajes
+    .filter((m) => m.emisorId !== yo && momento(m.enviadoEn) > momento(sala.lecturas[yo])).length;
+
+  /** Avisa al servidor de que he leído la sala, solo si la estoy viendo de verdad. */
+  function marcarLeido() {
+    if (!conectado() || document.visibilityState !== "visible" || !chatVisible() || !estaAbajo()) return;
+    if (sinLeer(salaActiva) === 0) return;
+    const hasta = salaActiva.mensajes.at(-1).enviadoEn;
+    salaActiva.lecturas[yo] = hasta;
+    mandar({ evento: "LEIDO", conversacionId: salaActiva.id, hasta });
+    pintarSalas();
+  }
+
+  function crearPalomitas(sala, mensaje) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const trazo = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    const azul = leido(sala, mensaje);
+    svg.setAttribute("viewBox", "0 0 19 12");
+    svg.setAttribute("class", azul ? "palomitas leido" : "palomitas");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", azul ? "Leído" : "Enviado");
+    trazo.setAttribute("d", "M1.5 6.5l3.5 4 7-9M8.5 9.5l1 1 8-9");
+    trazo.setAttribute("stroke-width", "1.7");
+    svg.append(trazo);
+    return svg;
   }
 
   function mandar(objeto) {
@@ -382,7 +519,10 @@
   }
 
   function pintarSalas() {
-    $("salas").replaceChildren(...salas.map((sala) => {
+    // Como en cualquier chat, arriba la conversación con actividad más reciente
+    const actividad = (s) => momento(s.mensajes.at(-1)?.enviadoEn ?? s.creadaEn);
+    const orden = [...salas].sort((a, b) => actividad(b) - actividad(a));
+    $("salas").replaceChildren(...orden.map((sala) => {
       const ultimo = sala.mensajes.at(-1);
       const boton = crear("button", sala === salaActiva ? "activa" : "");
       const centro = crear("div", "centro");
@@ -390,9 +530,14 @@
       const abajo = crear("div", "fila");
       arriba.append(crear("strong", "", sala.nombre));
       if (ultimo) arriba.append(crear("time", "", hora(ultimo.enviadoEn)));
-      abajo.append(crear("span", "ultimo", ultimo
-        ? `${ultimo.emisorId === yo ? "Tú" : ultimo.emisorId}: ${ultimo.texto}` : "Sin mensajes"));
-      if (sala.sinLeer) abajo.append(crear("span", "contador", sala.sinLeer));
+      const mio = ultimo?.emisorId === yo;
+      // En un chat de dos no hace falta repetir el nombre de la otra persona
+      const autor = mio ? "Tú: " : sala.otros?.length === 1 ? "" : `${ultimo?.emisorId}: `;
+      abajo.append(crear("span", "ultimo", ultimo ? autor + ultimo.texto
+        : sala.otros ? "Chat privado nuevo" : "Sin mensajes"));
+      if (mio) abajo.append(crearPalomitas(sala, ultimo));
+      const pendientes = sinLeer(sala);
+      if (pendientes) abajo.append(crear("span", "contador", pendientes));
       centro.append(arriba, abajo);
       boton.append(ponerAvatar(crear("div", "avatar"), sala.nombre, sala.tono), centro);
       boton.onclick = () => abrirSala(sala);
@@ -404,20 +549,22 @@
 
   function abrirSala(sala) {
     salaActiva = sala;
-    sala.sinLeer = 0;
     $("app").classList.add("en-chat");
     $("salaNombre").textContent = sala.nombre;
     ponerAvatar($("salaAvatar"), sala.nombre, sala.tono);
-    pintarSalas();
     pintarMensajes();
+    marcarLeido();
+    pintarSalas();
     if (matchMedia("(min-width: 721px)").matches) $("texto").focus();
   }
 
   function pintarMensajes(animarUltimo = false, bajar = true) {
     const lista = salaActiva.mensajes;
     const columna = $("mensajes").firstElementChild;
+    const posicion = $("mensajes").scrollTop;
     columna.replaceChildren();
-    if (lista.length === 0) columna.append(crear("div", "aviso", "Aún no hay mensajes. Escribe el primero."));
+    if (lista.length === 0) columna.append(crear("div", "aviso", salaActiva.otros
+      ? "Chat privado. Solo lo ven sus participantes." : "Aún no hay mensajes. Escribe el primero."));
 
     lista.forEach((m, i) => {
       const anterior = lista[i - 1];
@@ -439,21 +586,74 @@
       const burbuja = crear("div", "burbuja");
       if (!mio) {
         fila.append(ultimo ? ponerAvatar(crear("div", "avatar"), m.emisorId) : crear("div", "hueco"));
-        if (primero) {
+        if (primero && salaActiva.otros?.length !== 1) {
           const autor = crear("span", "autor", m.emisorId);
           autor.style.color = `hsl(${tono(m.emisorId)} 60% var(--luz-nombre))`;
           burbuja.append(autor);
         }
       }
-      burbuja.append(crear("span", "", m.texto), crear("span", "hora", hora(m.enviadoEn)));
+      const pie = crear("span", "hora", hora(m.enviadoEn));
+      if (mio) pie.append(crearPalomitas(salaActiva, m));
+      burbuja.append(crear("span", "", m.texto), pie);
       fila.append(burbuja);
       columna.append(fila);
     });
 
-    const personas = new Set(lista.map((m) => m.emisorId)).size;
-    $("salaInfo").textContent = personas === 0 ? "Sala abierta"
-      : personas === 1 ? "1 persona ha escrito" : `${personas} personas han escrito`;
+    pintarCabecera();
     if (bajar) irAbajo();
+    else $("mensajes").scrollTop = posicion;
+  }
+
+  function pintarCabecera() {
+    const { otros } = salaActiva;
+    let info = `Sala abierta, ${conectados.length} en línea`;
+    if (otros?.length === 1) info = conectados.includes(otros[0]) ? "en línea" : "desconectado";
+    if (otros?.length > 1) info = `Grupo privado, ${otros.length + 1} personas`;
+    $("salaInfo").textContent = info;
+    $("salaInfo").classList.toggle("bien", info === "en línea");
+  }
+
+  // ------------------------------------------------------------------
+  // NUEVO CHAT PRIVADO
+  // ------------------------------------------------------------------
+
+  let elegidos = new Set();
+  let anadidos = new Set(); // escritos a mano: pueden no estar conectados
+
+  function pintarPersonas() {
+    const nombres = [...new Set([...anadidos, ...conectados])].filter((n) => n !== yo);
+    // Alguien marcado que se desconecta sigue en la lista
+    for (const n of elegidos) if (!nombres.includes(n)) nombres.push(n);
+    $("personas").replaceChildren(...nombres.map((nombre) => {
+      const casilla = crear("input");
+      casilla.type = "checkbox";
+      casilla.checked = elegidos.has(nombre);
+      casilla.onchange = () => {
+        if (casilla.checked) elegidos.add(nombre); else elegidos.delete(nombre);
+        $("crear").disabled = elegidos.size === 0;
+      };
+      const texto = crear("span", "", nombre);
+      const enLinea = conectados.includes(nombre);
+      texto.append(crear("small", enLinea ? "bien" : "", enLinea ? "en línea" : "desconectado"));
+      const etiqueta = crear("label");
+      etiqueta.append(ponerAvatar(crear("div", "avatar"), nombre), texto, casilla);
+      const li = crear("li");
+      li.append(etiqueta);
+      return li;
+    }));
+    if (nombres.length === 0) {
+      $("personas").append(crear("li", "aviso", "No hay nadie más conectado. Añade a alguien por su nombre."));
+    }
+    $("crear").disabled = elegidos.size === 0;
+  }
+
+  function anadirPersona() {
+    const nombre = $("otro").value.trim();
+    if (!nombre || nombre === yo) return;
+    anadidos.add(nombre);
+    elegidos.add(nombre);
+    $("otro").value = "";
+    pintarPersonas();
   }
 
   function estaAbajo() {
@@ -514,7 +714,8 @@
     $("app").hidden = false;
     $("miNombre").textContent = yo;
     ponerAvatar($("miAvatar"), yo);
-    abrirSala(salaActiva);
+    salas = abiertas();
+    abrirSala(salas[0]);
     conectar();
   };
 
@@ -524,7 +725,8 @@
     clearTimeout(temporizador);
     conexion.close();
     intentos = 0;
-    for (const sala of salas) { sala.mensajes = []; sala.sinLeer = 0; }
+    conectados = [];
+    abrirAlLlegar = "";
     $("protocolo").textContent = "";
     $("app").hidden = true;
     $("entrada").hidden = false;
@@ -538,7 +740,33 @@
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); enviarTexto(); }
   };
   $("bajar").onclick = irAbajo;
-  $("mensajes").onscroll = () => { if (estaAbajo()) $("bajar").hidden = true; };
+  $("mensajes").onscroll = () => {
+    if (!estaAbajo()) return;
+    $("bajar").hidden = true;
+    marcarLeido();
+  };
+  // Al volver a esta pestaña se marca como leído lo que había llegado
+  document.onvisibilitychange = marcarLeido;
+
+  $("nuevoChat").onclick = () => {
+    elegidos = new Set();
+    anadidos = new Set();
+    $("otro").value = "";
+    pintarPersonas();
+    $("nuevo").showModal();
+  };
+  $("cancelar").onclick = () => $("nuevo").close();
+  $("anadir").onclick = anadirPersona;
+  $("otro").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); anadirPersona(); } };
+  $("nuevo").querySelector("form").onsubmit = (e) => {
+    e.preventDefault();
+    anadirPersona(); // por si ha escrito un nombre sin pulsar Añadir
+    if (elegidos.size === 0 || !conectado()) return;
+    const participantes = [...elegidos];
+    abrirAlLlegar = [...participantes].sort().join("\n");
+    mandar({ evento: "CREAR", participantes });
+    $("nuevo").close();
+  };
   $("volver").onclick = () => $("app").classList.remove("en-chat");
   $("verProtocolo").onclick = () => {
     const abajo = estaAbajo();

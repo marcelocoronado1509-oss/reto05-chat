@@ -61,14 +61,32 @@ Cada mensaje es un objeto JSON con un campo `evento`.
 |---|---|---|
 | `UNIRSE` | cliente → servidor | `conversacionId`, `usuarioId` |
 | `ENVIAR` | cliente → servidor | `conversacionId`, `texto` (1 a 1000 caracteres) |
-| `HISTORIAL` | servidor → cliente | `conversacionId`, `mensajes` |
+| `ENTRAR` | cliente → servidor | `usuarioId` |
+| `CREAR` | cliente → servidor | `participantes` (chat privado con esas personas) |
+| `LEIDO` | los dos | `conversacionId`, `hasta`; el servidor añade `usuarioId` |
+| `HISTORIAL` | servidor → cliente | `conversacionId`, `mensajes`, `lecturas` |
+| `USUARIOS` | servidor → cliente | `usuarios` conectados |
+| `CONVERSACIONES` | servidor → cliente | `conversaciones` privadas del usuario |
 | `MENSAJE` | servidor → cliente | `mensaje`: `id`, `conversacionId`, `emisorId`, `texto`, `enviadoEn` |
 | `ERROR` | servidor → cliente | `codigo`, `mensaje` |
 
-Códigos de error: `FORMATO_INVALIDO`, `MENSAJE_INVALIDO`, `NO_PARTICIPANTE` y
-`ERROR_INTERNO`.
+Códigos de error: `FORMATO_INVALIDO`, `MENSAJE_INVALIDO`, `NO_PARTICIPANTE`,
+`CONVERSACION_NO_EXISTE` y `ERROR_INTERNO`.
 
 El servidor pone `id`, `emisorId` y `enviadoEn`. El cliente no los envía.
+
+### Palomitas de lectura
+
+Dos palomitas grises significan que el servidor ha recibido el mensaje. Pasan a
+azul cuando lo lee al menos otra persona. El cliente envía `LEIDO` solo si la
+conversación está abierta y a la vista. Se guarda una fecha por usuario y
+conversación, no una marca por mensaje, y esa fecha nunca retrocede.
+
+### Chats privados
+
+El id empieza por `priv-` y lo asigna el servidor. Solo los participantes pueden
+unirse: los demás reciben `NO_PARTICIPANTE`. Si ya existe un chat con las mismas
+personas, se reutiliza. Quien estaba desconectado lo recibe al entrar.
 
 ## Organización del código
 
@@ -79,6 +97,8 @@ El servidor pone `id`, `emisorId` y `enviadoEn`. El cliente no los envía.
 | `ClienteConsola` | Cliente de terminal para probar la versión TCP |
 | `SesionCliente` | Qué hacer con cada evento de un cliente, sin saber de red |
 | `GestorConversaciones` | Quién está en cada conversación y reparto de mensajes |
+| `UsuariosConectados` | Quién está en línea |
+| `Conversacion`, `Mensaje` | Los datos de un chat privado y de un mensaje |
 | `Protocolo`, `ProtocoloException` | Leer, validar y escribir el JSON |
 | `RepositorioMensajes` | Interfaz de guardado, con versión en MongoDB y en memoria |
 
@@ -92,11 +112,13 @@ Varios hilos usan a la vez el mismo `GestorConversaciones`.
 | Dos clientes reciben los mensajes en distinto orden | `synchronized` por conversación al publicar |
 | Un mensaje se repite o se pierde al entrar | Unirse y leer el historial, en ese mismo bloqueo |
 | Dos hilos escriben a la vez al mismo cliente | `SesionCliente.enviar` es `synchronized` |
+| Dos personas se abren chat a la vez y se duplica | `crearPrivada` es `synchronized` |
 | Dos mensajes con el mismo id | UUID |
 
 ## Limitaciones
 
-- No hay autenticación: cada uno entra con el nombre que escribe.
+- No hay autenticación: cada uno entra con el nombre que escribe. Quien entre con
+  el nombre de otra persona verá sus chats privados.
 - `UNIDO` y `CONFIRMACION`, propuestos en el documento de diseño, no están
   implementados.
 - Se guarda en MongoDB dentro del bloqueo de la conversación, así que una base

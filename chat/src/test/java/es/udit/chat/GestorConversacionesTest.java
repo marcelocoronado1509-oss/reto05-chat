@@ -147,7 +147,7 @@ class GestorConversacionesTest {
 
     @Test
     void siLaBaseDeDatosFallaElChatSigueFuncionando() {
-        RepositorioMensajes caido = new RepositorioMensajes() {
+        RepositorioMensajes caido = new MemoriaRepositorioMensajes() {
             @Override
             public void guardar(Mensaje mensaje) {
                 throw new RuntimeException("base de datos caída");

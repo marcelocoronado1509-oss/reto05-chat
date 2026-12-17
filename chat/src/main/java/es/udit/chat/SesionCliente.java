@@ -17,7 +17,8 @@ public class SesionCliente implements CanalCliente {
     private final Consumer<String> envio; // "cómo escribirle a este cliente"
 
     // volatile: varios hilos pueden leer este valor, y así todos ven el último.
-    private volatile String usuarioId = "anonimo";
+    // null hasta que el cliente dice quién es (con ENTRAR o con UNIRSE).
+    private volatile String usuarioId;
 
     public SesionCliente(GestorConversaciones gestor, Consumer<String> envio) {
         this.gestor = gestor;
@@ -31,6 +32,9 @@ public class SesionCliente implements CanalCliente {
             switch (evento) {
                 case Protocolo.UNIRSE -> manejarUnirse(linea);
                 case Protocolo.ENVIAR -> manejarEnviar(linea);
+                case Protocolo.ENTRAR -> manejarEntrar(linea);
+                case Protocolo.CREAR -> manejarCrear(linea);
+                case Protocolo.LEIDO -> manejarLeido(linea);
                 default -> throw new ProtocoloException(
                         Protocolo.FORMATO_INVALIDO, "Evento desconocido: " + evento);
             }
@@ -47,7 +51,8 @@ public class SesionCliente implements CanalCliente {
 
     private void manejarUnirse(String linea) throws ProtocoloException {
         Protocolo.Unirse unirse = Protocolo.leerUnirse(linea);
-        usuarioId = unirse.usuarioId();
+        identificar(unirse.usuarioId());
+        gestor.comprobarAcceso(unirse.conversacionId(), usuarioId);
         // Al entrar, el cliente recibe los últimos mensajes de la conversación.
         gestor.unirConHistorial(unirse.conversacionId(), this);
         System.out.println(usuarioId + " se unió a " + unirse.conversacionId());
@@ -61,6 +66,36 @@ public class SesionCliente implements CanalCliente {
         }
         // El emisor lo pone el SERVIDOR (quien se unió), no el cliente.
         gestor.publicar(enviar.conversacionId(), usuarioId, enviar.texto());
+    }
+
+    private void manejarEntrar(String linea) throws ProtocoloException {
+        identificar(Protocolo.leerEntrar(linea).usuarioId());
+        gestor.entrar(usuarioId, this);
+    }
+
+    private void manejarCrear(String linea) throws ProtocoloException {
+        Protocolo.Crear crear = Protocolo.leerCrear(linea);
+        if (usuarioId == null) {
+            throw new ProtocoloException(Protocolo.FORMATO_INVALIDO, "Primero di quién eres con ENTRAR");
+        }
+        gestor.crearPrivada(usuarioId, crear.participantes());
+    }
+
+    private void manejarLeido(String linea) throws ProtocoloException {
+        Protocolo.Leido leido = Protocolo.leerLeido(linea);
+        if (!gestor.estaUnido(leido.conversacionId(), this)) {
+            throw new ProtocoloException(Protocolo.NO_PARTICIPANTE,
+                    "No perteneces a la conversación " + leido.conversacionId());
+        }
+        gestor.marcarLeido(leido.conversacionId(), usuarioId, leido.fecha());
+    }
+
+    /** El nombre se elige una vez por conexión: después no se puede cambiar. */
+    private void identificar(String nombre) throws ProtocoloException {
+        if (usuarioId != null && !usuarioId.equals(nombre)) {
+            throw new ProtocoloException(Protocolo.FORMATO_INVALIDO, "Ya has entrado como " + usuarioId);
+        }
+        usuarioId = nombre;
     }
 
     /**
