@@ -1,0 +1,15 @@
+# Compilacion de Maven
+target/
+
+# Secretos: nunca se suben a Git
+.env
+.env.*
+!.env.example
+
+# Ayuda local para crear el .env
+ConfigurarMongo.java
+
+# Ruido del sistema y del editor
+*.log
+.idea/
+.vscode/
